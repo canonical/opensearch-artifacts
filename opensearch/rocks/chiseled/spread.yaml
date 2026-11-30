@@ -11,8 +11,7 @@ suites:
     summary: General integration tests
     prepare-each: |
       apt update
-      apt install -y curl jq yq
-
+      apt install -y curl yq
       if ! command -v docker >/dev/null 2>&1; then
         apt install -y docker.io
       fi
@@ -24,15 +23,13 @@ suites:
       sysctl -w net.ipv4.tcp_retries2=5
 
       # Import the rock into docker
-      version="$(cat "${PROJECT_PATH}/rockcraft.yaml" \
-        | yq .version | tr -d '"')"
+      version="$(yq .version "${PROJECT_PATH}/rockcraft.yaml" | tr -d '"')"
       rockcraft.skopeo --insecure-policy copy \
         oci-archive:"${CRAFT_ARTIFACT}" \
         docker-daemon:opensearch-chiseled:"${version}"
     restore-each: |
-      docker rm -f cm0 data1 cm1 2>/dev/null || true
-      version="$(cat "${PROJECT_PATH}/rockcraft.yaml" \
-        | yq .version | tr -d '"')"
+      docker rm -f cm0 data1 cm1 nopass rocfg 2>/dev/null || true
+      version="$(yq .version "${PROJECT_PATH}/rockcraft.yaml" | tr -d '"')"
       docker rmi opensearch-chiseled:"${version}" 2>/dev/null || true
 
 exclude:
