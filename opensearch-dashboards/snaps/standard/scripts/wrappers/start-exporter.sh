@@ -2,13 +2,19 @@
 
 set -eu
 
-source "${OPS_ROOT}"/helpers/get-conf.sh
+source "${OPS_ROOT}"/helpers/set-conf.sh
 
 function fetch_exporter_args () {
-    DASHBOARDS_HOST=$( get_yaml_prop "${OPENSEARCH_DASHBOARDS_PATH_CONF}/opensearch_dashboards.yml" "server.host" "localhost" )
-    DASHBOARDS_PORT=$( get_yaml_prop "${OPENSEARCH_DASHBOARDS_PATH_CONF}/opensearch_dashboards.yml" "server.port" "5601" )
-    DASHBOARDS_USER=$( get_yaml_prop "${OPENSEARCH_DASHBOARDS_PATH_CONF}/opensearch_dashboards.yml" "opensearch.username" "kibanaserver" )
-    DASHBOARDS_PASSWORD=$( get_yaml_prop "${OPENSEARCH_DASHBOARDS_PATH_CONF}/opensearch_dashboards.yml" "opensearch.password" "kibanaserver" )
+    local conf="${OPENSEARCH_DASHBOARDS_PATH_CONF}/opensearch_dashboards.yml"
+
+    DASHBOARDS_HOST=$( get_yaml_prop "${conf}" "server.host" )
+    DASHBOARDS_PORT=$( get_yaml_prop "${conf}" "server.port" )
+    DASHBOARDS_USER=$( get_yaml_prop "${conf}" "opensearch.username" )
+    DASHBOARDS_PASSWORD=$( get_yaml_prop "${conf}" "opensearch.password" )
+    DASHBOARDS_HOST="${DASHBOARDS_HOST:-localhost}"
+    DASHBOARDS_PORT="${DASHBOARDS_PORT:-5601}"
+    DASHBOARDS_USER="${DASHBOARDS_USER:-kibanaserver}"
+    DASHBOARDS_PASSWORD="${DASHBOARDS_PASSWORD:-kibanaserver}"
     SCHEME=$(snapctl get scheme)
 }
 
