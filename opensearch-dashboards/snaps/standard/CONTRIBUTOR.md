@@ -20,7 +20,7 @@ cd opensearch-dashboards/snaps/standard
 snapcraft pack --debug
 
 # install the snap
-sudo snap install ./opensearch-dashboards_2.19.6_amd64.snap --dangerous --jailmode
+sudo snap install ./opensearch-dashboards_2.19.7_amd64.snap --dangerous --jailmode
 ```
 
 
