@@ -36,4 +36,18 @@ execute: |
   bash "${helper}" reconcile --payload-root "${payload}" --plugins-dir "${live}" analysis-icu=true
   [ "$(readlink "${live}/analysis-icu")" = "${target}" ] || { echo "FAIL: foreign symlink replaced"; exit 1; }
 
+  # disabled: a relative symlink that resolves into the payload is still ours
+  rm -f "${live}/analysis-icu"
+  ln -s ../optional-plugins/analysis-icu "${live}/analysis-icu"
+  bash "${helper}" reconcile --payload-root "${payload}" --plugins-dir "${live}" analysis-icu=false
+  test ! -e "${live}/analysis-icu" || { echo "FAIL: relative link into the payload survived disable"; exit 1; }
+
+  # disabled: a link that only looks like ours by prefix but escapes the payload is foreign
+  escape="${work}/escape"; mkdir -p "${escape}/analysis-icu"
+  touch "${escape}/analysis-icu/plugin-descriptor.properties"
+  ln -s "${payload}/../../escape/analysis-icu" "${live}/analysis-icu"
+  bash "${helper}" reconcile --payload-root "${payload}" --plugins-dir "${live}" analysis-icu=false
+  test -L "${live}/analysis-icu" || { echo "FAIL: escaped link was deleted"; exit 1; }
+  rm -f "${live}/analysis-icu"
+
   echo "Reconcile semantics passed."

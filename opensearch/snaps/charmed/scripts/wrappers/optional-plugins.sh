@@ -30,11 +30,13 @@ log() {
 
 # is_managed <link> <payload_root>
 is_managed() {
-    local link="$1" payload_root="$2" current
+    local link="$1" payload_root="$2" current root
     [ -L "${link}" ] || return 1
-    current="$(readlink "${link}")"
+    current="$(readlink -f -- "${link}" 2>/dev/null)" || return 1
+    root="$(readlink -f -- "${payload_root}" 2>/dev/null)" || return 1
+    [ -n "${current}" ] && [ -n "${root}" ] || return 1
     case "${current}" in
-        "${payload_root}"/*) return 0 ;;
+        "${root}"/*) return 0 ;;
         *) return 1 ;;
     esac
 }
