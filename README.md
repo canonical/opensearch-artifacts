@@ -15,7 +15,7 @@ This branch packages OpenSearch and OpenSearch Dashboards as variants, each ship
 | -------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | standard | `opensearch`          | Full toolset: all bundled plugins except `repository-s3`, `repository-gcs`, `repository-azure` and `prometheus-exporter`   |
 | chiseled | `opensearch-chiseled` | Minimal variant: same tools as standard, but ships only the `opensearch-security` plugin                                   |
-| charmed  | `opensearch-charmed`  | Includes all bundled plugins                                                                                               |
+| charmed  | `opensearch-charmed`  | Includes all bundled plugins, plus an optional `analysis-icu` that is off by default                                           |
 
 ### OpenSearch Dashboards
 
