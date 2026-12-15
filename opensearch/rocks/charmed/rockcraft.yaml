@@ -111,6 +111,7 @@ parts:
           "${CRAFT_PRIME}/etc/opensearch" \
           "${CRAFT_PRIME}/opt/opensearch" \
           "${CRAFT_PRIME}/usr/share/opensearch" \
+          "${CRAFT_PRIME}/usr/share/opensearch/plugins" \
           "${CRAFT_PRIME}/var/lib/opensearch" \
           "${CRAFT_PRIME}/usr/share/tmp" \
           "${CRAFT_PRIME}/var/log/opensearch" \
