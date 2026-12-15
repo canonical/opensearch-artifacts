@@ -2,6 +2,21 @@ summary: Charmed OpenSearch Snap Smoke Test
 
 execute: |
 
+  # Wait for the REST API to be reachable (HTTP, not HTTPS, because security
+  # is disabled). Reused after every restart in this test.
+  wait_for_ready() {
+    retry=0
+    until curl -s http://localhost:9200 >/dev/null 2>&1; do
+      retry=$((retry + 1))
+      if [ $retry -ge 60 ]; then
+        echo "OpenSearch daemon did not become ready in time"
+        snap logs opensearch-charmed.daemon -n=50 || true
+        exit 1
+      fi
+      sleep 2
+    done
+  }
+
   # Allow the daemon to set sysctl properties at startup
   snap set opensearch-charmed set-sysctl-props=yes
 
@@ -25,18 +40,8 @@ execute: |
   # Start the daemon
   snap start opensearch-charmed.daemon
 
-  # Wait for the REST API to be reachable (HTTP, not HTTPS, because
-  # security is disabled).
-  retry=0
-  until curl -s http://localhost:9200 >/dev/null 2>&1; do
-    retry=$((retry + 1))
-    if [ $retry -ge 60 ]; then
-      echo "OpenSearch daemon did not become ready in time"
-      snap logs opensearch-charmed.daemon -n=50 || true
-      exit 1
-    fi
-    sleep 2
-  done
+  # Wait for the REST API to be reachable.
+  wait_for_ready
 
   # Verify the cluster responds
   echo "=== Cluster info ==="
@@ -69,5 +74,32 @@ execute: |
   snap set opensearch-charmed plugins.analysis-icu.enabled=true
   [ "$(snap get opensearch-charmed plugins.analysis-icu.enabled)" = "true" ] || {
       echo "FAIL: true did not survive normalisation"; exit 1; }
+
+  # Enable, restart, and prove the plugin loads and works.
+  snap set opensearch-charmed plugins.analysis-icu.enabled=true
+  snap restart opensearch-charmed.daemon
+  wait_for_ready
+  loaded="$(curl -s http://localhost:9200/_nodes/plugins | yq -r '.nodes[].plugins[].name')"
+  echo "${loaded}" | grep -qx "analysis-icu" || { echo "FAIL: not loaded"; exit 1; }
+
+  curl -s -X PUT http://localhost:9200/icu-demo -H 'Content-Type: application/json' \
+      -d '{"settings":{"analysis":{"analyzer":{"icu_demo":{"type":"icu_analyzer"}}}}}' \
+      | yq -r '.acknowledged' | grep -qx true || { echo "FAIL: icu_analyzer rejected"; exit 1; }
+
+  # A refresh wipes the live tree from the snap; the next start must restore it.
+  rm -f /var/snap/opensearch-charmed/current/usr/share/opensearch/plugins/analysis-icu
+  snap restart opensearch-charmed.daemon
+  wait_for_ready
+  loaded="$(curl -s http://localhost:9200/_nodes/plugins | yq -r '.nodes[].plugins[].name')"
+  echo "${loaded}" | grep -qx "analysis-icu" || { echo "FAIL: lost after live tree reset"; exit 1; }
+
+  # Disable, restart, and prove it is gone.
+  snap set opensearch-charmed plugins.analysis-icu.enabled=false
+  snap restart opensearch-charmed.daemon
+  wait_for_ready
+  loaded="$(curl -s http://localhost:9200/_nodes/plugins | yq -r '.nodes[].plugins[].name')"
+  if echo "${loaded}" | grep -qx "analysis-icu"; then
+      echo "FAIL: still loaded after disable"; exit 1
+  fi
 
   echo "All smoke tests passed."
