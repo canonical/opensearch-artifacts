@@ -59,4 +59,15 @@ execute: |
       echo "FAIL: analysis-icu is loaded by default"; exit 1
   fi
 
+  # Junk values must resolve to false, and the resolved value must be written back.
+  for junk in yes 1 TRUE ""; do
+      snap set opensearch-charmed plugins.analysis-icu.enabled="${junk}"
+      got="$(snap get opensearch-charmed plugins.analysis-icu.enabled)"
+      [ "${got}" = "false" ] || {
+          echo "FAIL: '${junk}' resolved to '${got}', expected 'false'"; exit 1; }
+  done
+  snap set opensearch-charmed plugins.analysis-icu.enabled=true
+  [ "$(snap get opensearch-charmed plugins.analysis-icu.enabled)" = "true" ] || {
+      echo "FAIL: true did not survive normalisation"; exit 1; }
+
   echo "All smoke tests passed."

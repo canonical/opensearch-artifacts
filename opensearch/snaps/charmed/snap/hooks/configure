@@ -20,3 +20,11 @@ if [ -z "${set_sysctl_props}" ] || [ "${set_sysctl_props}" != "yes" ]; then
     set_sysctl_props="no"
 fi
 snapctl set set-sysctl-props="${set_sysctl_props}"
+
+# Optional plugins are off unless explicitly enabled; start.sh re-derives the
+# live plugin tree from this key on every daemon start.
+analysis_icu_enabled="$(snapctl get plugins.analysis-icu.enabled)"
+if [ "${analysis_icu_enabled}" != "true" ]; then
+    analysis_icu_enabled="false"
+fi
+snapctl set plugins.analysis-icu.enabled="${analysis_icu_enabled}"
