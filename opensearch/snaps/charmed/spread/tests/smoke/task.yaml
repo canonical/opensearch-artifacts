@@ -49,4 +49,14 @@ execute: |
     exit 1
   fi
 
+  # The plugin payload must be staged but never loaded by default.
+  payload="/snap/opensearch-charmed/current/usr/share/opensearch/optional-plugins/analysis-icu"
+  test -f "${payload}/plugin-descriptor.properties" || {
+      echo "FAIL: analysis-icu payload missing at ${payload}"; exit 1; }
+
+  loaded="$(curl -s http://localhost:9200/_nodes/plugins | yq -r '.nodes[].plugins[].name')"
+  if echo "${loaded}" | grep -qx "analysis-icu"; then
+      echo "FAIL: analysis-icu is loaded by default"; exit 1
+  fi
+
   echo "All smoke tests passed."
