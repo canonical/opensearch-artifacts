@@ -354,3 +354,27 @@ parts:
       cp "${CRAFT_STAGE}/opt/opensearch/keystore-wrapper.sh" \
        "${CRAFT_PRIME}/usr/share/opensearch/bin/opensearch-keystore"
     # yamllint enable rule:line-length
+
+  # analysis-icu ships inert: staged outside the live plugin tree so the node
+  # loads nothing until `plugins.analysis-icu.enabled=true` is set and the
+  # daemon restarts (see scripts/wrappers/optional-plugins.sh).
+  analysis-icu:
+    plugin: nil
+    after: [opensearch]
+    build-packages:
+      - unzip
+    # yamllint disable rule:line-length
+    override-build: |
+      version="$(craftctl get version)"
+      archive="analysis-icu-${version}.zip"
+      url="https://artifacts.opensearch.org/releases/plugins/analysis-icu/${version}/${archive}"
+      target="${CRAFT_PART_INSTALL}/usr/share/opensearch/optional-plugins/analysis-icu"
+
+      mkdir -p "${target}"
+      curl --fail --location --silent --show-error --output "${archive}" "${url}"
+      unzip -q "${archive}" -d "${target}"
+      rm -f "${archive}"
+
+      # The archive unpacks flat; fail the build if that ever changes.
+      test -f "${target}/plugin-descriptor.properties"
+    # yamllint enable rule:line-length

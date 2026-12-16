@@ -56,6 +56,31 @@ function configure_qat() {
     fi
 }
 
+# Optional plugins ship in the snap but stay out of the live plugin tree until
+# their snap config key is exactly "true". This runs at every daemon start, so
+# a snap refresh (which rebuilds the live tree from the snap) cannot change
+# what the node loads.
+OPTIONAL_PLUGINS=(analysis-icu)
+
+apply_optional_plugins() {
+    local args=() plugin state
+    for plugin in "${OPTIONAL_PLUGINS[@]}"; do
+        state="$(snapctl get "plugins.${plugin}.enabled")"
+        if [ "${state}" != "true" ]; then
+            state="false"
+        fi
+        args+=("${plugin}=${state}")
+    done
+    "${SNAP}"/usr/bin/setpriv \
+        --clear-groups \
+        --reuid snap_daemon \
+        --regid snap_daemon -- \
+        "${OPS_ROOT}"/optional-plugins.sh reconcile \
+            --payload-root "${SNAP}/usr/share/opensearch/optional-plugins" \
+            --plugins-dir "${OPENSEARCH_PLUGINS}" \
+            "${args[@]}"
+}
+
 function start_opensearch () {
     exit_if_missing_perm "log-observe"
     exit_if_missing_perm "mount-observe"
@@ -73,6 +98,9 @@ function start_opensearch () {
     # right after install) leaves this file behind, and every later start then
     # fails on it. No other OpenSearch process runs at this point.
     rm -f "${OPENSEARCH_PATH_CONF}/opensearch.keystore.tmp"
+
+    # A plugin the snap did not manage must never stop the node from starting.
+    apply_optional_plugins || echo "optional plugin reconcile failed; starting without it" >&2
 
     "${SNAP}"/usr/bin/setpriv \
         --clear-groups \
