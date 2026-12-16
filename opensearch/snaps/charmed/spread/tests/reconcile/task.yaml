@@ -11,43 +11,61 @@ execute: |
   helper="${HELPER:-/snap/opensearch-charmed/current/opt/opensearch/optional-plugins.sh}"
 
   # enabled: link appears
-  bash "${helper}" reconcile --payload-root "${payload}" --plugins-dir "${live}" analysis-icu=true
+  bash "${helper}" reconcile --payload-root "${payload}" \
+      --plugins-dir "${live}" analysis-icu=true
   test -L "${live}/analysis-icu" || { echo "FAIL: link not created"; exit 1; }
 
   # disabled: link removed
-  bash "${helper}" reconcile --payload-root "${payload}" --plugins-dir "${live}" analysis-icu=false
+  bash "${helper}" reconcile --payload-root "${payload}" \
+      --plugins-dir "${live}" analysis-icu=false
   test ! -e "${live}/analysis-icu" || { echo "FAIL: link not removed"; exit 1; }
 
   # disabled with a real directory present: directory preserved
   mkdir -p "${live}/analysis-icu"
-  bash "${helper}" reconcile --payload-root "${payload}" --plugins-dir "${live}" analysis-icu=false
-  test -d "${live}/analysis-icu" || { echo "FAIL: real directory deleted"; exit 1; }
+  bash "${helper}" reconcile --payload-root "${payload}" \
+      --plugins-dir "${live}" analysis-icu=false
+  test -d "${live}/analysis-icu" \
+      || { echo "FAIL: real directory deleted"; exit 1; }
   rmdir "${live}/analysis-icu"
 
   # enabled with no payload: no link, exit 0, error on stderr
-  out="$(bash "${helper}" reconcile --payload-root "${work}/absent" --plugins-dir "${live}" analysis-icu=true 2>&1)"
+  out="$(bash "${helper}" reconcile --payload-root "${work}/absent" \
+      --plugins-dir "${live}" analysis-icu=true 2>&1)"
   test $? -eq 0 || { echo "FAIL: missing payload was fatal"; exit 1; }
-  test ! -e "${live}/analysis-icu" || { echo "FAIL: dangling link created"; exit 1; }
-  echo "${out}" | grep -q "analysis-icu" || { echo "FAIL: no diagnostic"; exit 1; }
+  test ! -e "${live}/analysis-icu" \
+      || { echo "FAIL: dangling link created"; exit 1; }
+  echo "${out}" | grep -q "analysis-icu" \
+      || { echo "FAIL: no diagnostic"; exit 1; }
 
   # enabled with a foreign symlink present: left alone
-  target="${work}/elsewhere"; mkdir -p "${target}"; touch "${target}/plugin-descriptor.properties"
+  target="${work}/elsewhere"
+  mkdir -p "${target}"
+  touch "${target}/plugin-descriptor.properties"
   ln -s "${target}" "${live}/analysis-icu"
-  bash "${helper}" reconcile --payload-root "${payload}" --plugins-dir "${live}" analysis-icu=true
-  [ "$(readlink "${live}/analysis-icu")" = "${target}" ] || { echo "FAIL: foreign symlink replaced"; exit 1; }
+  bash "${helper}" reconcile --payload-root "${payload}" \
+      --plugins-dir "${live}" analysis-icu=true
+  [ "$(readlink "${live}/analysis-icu")" = "${target}" ] \
+      || { echo "FAIL: foreign symlink replaced"; exit 1; }
 
   # disabled: a relative symlink that resolves into the payload is still ours
   rm -f "${live}/analysis-icu"
   ln -s ../optional-plugins/analysis-icu "${live}/analysis-icu"
-  bash "${helper}" reconcile --payload-root "${payload}" --plugins-dir "${live}" analysis-icu=false
-  test ! -e "${live}/analysis-icu" || { echo "FAIL: relative link into the payload survived disable"; exit 1; }
+  bash "${helper}" reconcile --payload-root "${payload}" \
+      --plugins-dir "${live}" analysis-icu=false
+  test ! -e "${live}/analysis-icu" || {
+      echo "FAIL: relative link into the payload survived disable"
+      exit 1
+  }
 
-  # disabled: a link that only looks like ours by prefix but escapes the payload is foreign
+  # disabled: a link that only looks like ours by prefix but escapes the
+  # payload is foreign
   escape="${work}/escape"; mkdir -p "${escape}/analysis-icu"
   touch "${escape}/analysis-icu/plugin-descriptor.properties"
   ln -s "${payload}/../../escape/analysis-icu" "${live}/analysis-icu"
-  bash "${helper}" reconcile --payload-root "${payload}" --plugins-dir "${live}" analysis-icu=false
-  test -L "${live}/analysis-icu" || { echo "FAIL: escaped link was deleted"; exit 1; }
+  bash "${helper}" reconcile --payload-root "${payload}" \
+      --plugins-dir "${live}" analysis-icu=false
+  test -L "${live}/analysis-icu" \
+      || { echo "FAIL: escaped link was deleted"; exit 1; }
   rm -f "${live}/analysis-icu"
 
   echo "Reconcile semantics passed."

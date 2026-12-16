@@ -59,45 +59,58 @@ execute: |
   test -f "${payload}/plugin-descriptor.properties" || {
       echo "FAIL: analysis-icu payload missing at ${payload}"; exit 1; }
 
-  loaded="$(curl -s http://localhost:9200/_nodes/plugins | yq -r '.nodes[].plugins[].name')"
+  loaded="$(curl -s http://localhost:9200/_nodes/plugins \
+      | yq -r '.nodes[].plugins[].name')"
   if echo "${loaded}" | grep -qx "analysis-icu"; then
       echo "FAIL: analysis-icu is loaded by default"; exit 1
   fi
 
-  # Junk values must resolve to false, and the resolved value must be written back.
+  # Junk values must resolve to false, and the resolved value must be
+  # written back.
   for junk in yes 1 TRUE ""; do
       snap set opensearch-charmed plugins.analysis-icu.enabled="${junk}"
       got="$(snap get opensearch-charmed plugins.analysis-icu.enabled)"
       [ "${got}" = "false" ] || {
-          echo "FAIL: '${junk}' resolved to '${got}', expected 'false'"; exit 1; }
+          echo "FAIL: '${junk}' resolved to '${got}', expected 'false'"
+          exit 1
+      }
   done
   snap set opensearch-charmed plugins.analysis-icu.enabled=true
-  [ "$(snap get opensearch-charmed plugins.analysis-icu.enabled)" = "true" ] || {
-      echo "FAIL: true did not survive normalisation"; exit 1; }
+  [ "$(snap get opensearch-charmed plugins.analysis-icu.enabled)" = "true" ] \
+      || { echo "FAIL: true did not survive normalisation"; exit 1; }
 
   # Enable, restart, and prove the plugin loads and works.
   snap set opensearch-charmed plugins.analysis-icu.enabled=true
   snap restart opensearch-charmed.daemon
   wait_for_ready
-  loaded="$(curl -s http://localhost:9200/_nodes/plugins | yq -r '.nodes[].plugins[].name')"
-  echo "${loaded}" | grep -qx "analysis-icu" || { echo "FAIL: not loaded"; exit 1; }
+  loaded="$(curl -s http://localhost:9200/_nodes/plugins \
+      | yq -r '.nodes[].plugins[].name')"
+  echo "${loaded}" | grep -qx "analysis-icu" \
+      || { echo "FAIL: not loaded"; exit 1; }
 
-  curl -s -X PUT http://localhost:9200/icu-demo -H 'Content-Type: application/json' \
-      -d '{"settings":{"analysis":{"analyzer":{"icu_demo":{"type":"icu_analyzer"}}}}}' \
-      | yq -r '.acknowledged' | grep -qx true || { echo "FAIL: icu_analyzer rejected"; exit 1; }
+  icu_body='{"settings":{"analysis":{"analyzer":{"icu_demo":'
+  icu_body+='{"type":"icu_analyzer"}}}}}'
+  curl -s -X PUT http://localhost:9200/icu-demo \
+      -H 'Content-Type: application/json' -d "${icu_body}" \
+      | yq -r '.acknowledged' | grep -qx true \
+      || { echo "FAIL: icu_analyzer rejected"; exit 1; }
 
   # A refresh wipes the live tree from the snap; the next start must restore it.
-  rm -f /var/snap/opensearch-charmed/current/usr/share/opensearch/plugins/analysis-icu
+  rm -f \
+      /var/snap/opensearch-charmed/current/usr/share/opensearch/plugins/analysis-icu
   snap restart opensearch-charmed.daemon
   wait_for_ready
-  loaded="$(curl -s http://localhost:9200/_nodes/plugins | yq -r '.nodes[].plugins[].name')"
-  echo "${loaded}" | grep -qx "analysis-icu" || { echo "FAIL: lost after live tree reset"; exit 1; }
+  loaded="$(curl -s http://localhost:9200/_nodes/plugins \
+      | yq -r '.nodes[].plugins[].name')"
+  echo "${loaded}" | grep -qx "analysis-icu" \
+      || { echo "FAIL: lost after live tree reset"; exit 1; }
 
   # Disable, restart, and prove it is gone.
   snap set opensearch-charmed plugins.analysis-icu.enabled=false
   snap restart opensearch-charmed.daemon
   wait_for_ready
-  loaded="$(curl -s http://localhost:9200/_nodes/plugins | yq -r '.nodes[].plugins[].name')"
+  loaded="$(curl -s http://localhost:9200/_nodes/plugins \
+      | yq -r '.nodes[].plugins[].name')"
   if echo "${loaded}" | grep -qx "analysis-icu"; then
       echo "FAIL: still loaded after disable"; exit 1
   fi

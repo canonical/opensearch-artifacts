@@ -116,8 +116,8 @@ execute: |
 
   # The optional plugin payload rides in from the snap, inert, and the plugin
   # directory is writable by the workload user so a charm can link it in later.
-  docker exec cm0 \
-      test -f /usr/share/opensearch/optional-plugins/analysis-icu/plugin-descriptor.properties \
+  payload=/usr/share/opensearch/optional-plugins/analysis-icu
+  docker exec cm0 test -f "${payload}/plugin-descriptor.properties" \
       || { echo "FAIL: analysis-icu payload missing from the rock"; exit 1; }
 
   owner="$(docker exec cm0 stat -c '%u:%g %a' /usr/share/opensearch/plugins)"
@@ -126,7 +126,8 @@ execute: |
       exit 1
   fi
 
-  loaded="$(curl -sk http://127.0.0.1:9200/_nodes/plugins | jq -r '.nodes[].plugins[].name')"
+  loaded="$(curl -sk http://127.0.0.1:9200/_nodes/plugins \
+      | jq -r '.nodes[].plugins[].name')"
   if echo "${loaded}" | grep -qx "analysis-icu"; then
       echo "FAIL: analysis-icu is loaded by default in the rock"
       exit 1
